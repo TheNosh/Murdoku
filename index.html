@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Murdoku</title>
+<meta name="claude:search" content="Murdoku is een logische moordpuzzel in Sudoku-stijl. Je plaatst verdachten en het slachtoffer op een plattegrond met kamers en meubels, één per rij en kolom, aan de hand van getuigenissen, en ontmaskert de dader die alleen met het slachtoffer was. Elke zaak wordt willekeurig gegenereerd met één oplossing, in drie moeilijkheden.">
+<meta name="color-scheme" content="light">
+<style>
+:root{--bg:#f4eee2;--ink:#2a2420;--accent:#8b1e1e;--muted:#7a6f66;--card:#fffaf1;--s:56px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:540px;margin:0 auto;padding:14px 14px 48px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+h1{font-size:32px;margin:0;letter-spacing:1px}
+h1 span{color:var(--accent)}
+.meta{font:13px system-ui,sans-serif;color:var(--muted);text-align:right;line-height:1.4}
+.meta b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.row{display:flex;gap:6px;margin:10px 0}
+.row button{flex:1}
+button{font:600 14px system-ui,sans-serif;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 6px;cursor:pointer;touch-action:manipulation}
+button.on{background:var(--ink);color:#fff}
+button:active{transform:scale(.97)}
+.story{font-style:italic;font-size:15px;line-height:1.45;margin:4px 0 12px;color:#4a3f38}
+.boardwrap{display:flex;justify-content:center;margin:6px 0 4px}
+.board{display:grid;gap:0}
+.lab{display:flex;align-items:center;justify-content:center;font:600 12px system-ui,sans-serif;color:var(--muted)}
+.cell{width:var(--s);height:var(--s);position:relative;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.5);border:1px solid rgba(0,0,0,.13);cursor:pointer;user-select:none;-webkit-user-select:none}
+.rl{position:absolute;top:1px;left:3px;font:700 8px system-ui,sans-serif;color:rgba(0,0,0,.55);letter-spacing:.2px;pointer-events:none;white-space:nowrap;z-index:3}
+.rug::before{content:'';position:absolute;inset:5px;border-radius:5px;background:repeating-linear-gradient(45deg,rgba(176,58,46,.35) 0 4px,rgba(176,58,46,.12) 4px 8px);border:1.5px dashed #a0403d}
+.table{width:68%;height:62%;background:#8a5a3b;border-radius:6px;box-shadow:inset 0 0 0 3px #6b4329,0 2px 2px rgba(0,0,0,.25)}
+.obj{line-height:1;position:relative;z-index:1}
+.tok{width:76%;height:76%;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 calc(var(--s)*.36) system-ui,sans-serif;z-index:2;box-shadow:0 2px 5px rgba(0,0,0,.35);position:relative}
+.mini{position:absolute;right:1px;bottom:0;font-size:calc(var(--s)*.26);z-index:3;line-height:1}
+.minirug{position:absolute;right:3px;bottom:3px;width:28%;height:20%;border-radius:2px;background:repeating-linear-gradient(45deg,#b03a2e 0 3px,#e8b4ae 3px 6px);z-index:3}
+.minitable{position:absolute;right:3px;bottom:3px;width:26%;height:20%;border-radius:2px;background:#8a5a3b;z-index:3}
+.x{color:rgba(139,30,30,.55);font:700 calc(var(--s)*.4) system-ui,sans-serif;position:absolute;z-index:1}
+.cell.conf .tok{outline:3px solid #e01b1b;outline-offset:1px}
+.cell.flash{animation:flash .4s}
+@keyframes flash{0%,100%{filter:none}50%{filter:brightness(.6)}}
+.legend{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:8px 0 2px;font:600 12px system-ui,sans-serif}
+.legend span{padding:3px 8px;border-radius:20px;border:1px solid rgba(0,0,0,.15)}
+.objleg{font:12px system-ui,sans-serif;color:var(--muted);text-align:center;margin:4px 0 8px;line-height:1.6}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:middle}
+h2{font-size:17px;margin:16px 0 8px}
+.people{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:30px;font-weight:600}
+.pchip.sel{border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent)}
+.pchip.done{opacity:.55}
+.av{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font:700 13px system-ui,sans-serif;flex:none}
+.clues{display:flex;flex-direction:column;gap:8px}
+.cc{background:var(--card);border:1px solid rgba(0,0,0,.12);border-radius:12px;padding:9px 11px;display:flex;gap:10px;cursor:pointer}
+.cc.sel{border-color:var(--accent);box-shadow:0 0 0 1.5px var(--accent)}
+.cc ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.45;flex:1}
+.cc li::before{content:'• ';color:var(--muted)}
+.cc li.ok{color:#1e7b3a}.cc li.ok::before{content:'✓ ';color:#1e7b3a}
+.cc li.bad{color:#c0392b}.cc li.bad::before{content:'✗ ';color:#c0392b}
+.cc .nm{font-weight:700;font-family:system-ui,sans-serif;font-size:14px;margin-bottom:2px}
+.cc .none{color:var(--muted);font-style:italic}
+details{margin-top:18px;background:var(--card);border-radius:12px;padding:10px 12px;border:1px solid rgba(0,0,0,.1);font-size:15px;line-height:1.5}
+summary{font-weight:700;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;font:600 14px system-ui,sans-serif;padding:10px 16px;border-radius:24px;transition:transform .25s;z-index:20;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(20,15,10,.55);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
+.modal.show{display:flex}
+.box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.box h3{margin:0 0 8px;font-size:22px}
+.box p{margin:0 0 14px;line-height:1.45}
+.accuse{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.big{font-size:42px;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Murd<span>o</span>ku</h1>
+    <div class="meta">Zaak <b id="caseNo">–</b><br>⏱ <b id="timer">0:00</b></div>
+  </header>
+  <div class="row" id="diffRow">
+    <button data-n="4">Makkelijk 4×4</button>
+    <button data-n="5">Normaal 5×5</button>
+    <button data-n="6">Moeilijk 6×6</button>
+  </div>
+  <p class="story" id="story"></p>
+  <div class="boardwrap"><div class="board" id="board"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="objleg">
+    Niet op te staan: 🪴 plant · 📚 boekenkast · <span class="sw" style="background:#8a5a3b"></span> tafel<br>
+    Wel op te staan: 🪑 stoel · 🛏️ bed · <span class="sw" style="background:repeating-linear-gradient(45deg,#b03a2e 0 3px,#e8b4ae 3px 6px)"></span> tapijt
+  </div>
+  <div class="row">
+    <button id="modePlace" class="on">✋ Plaatsen</button>
+    <button id="modeX">✖ Afstrepen</button>
+  </div>
+  <div class="row">
+    <button id="hintBtn">💡 Hint</button>
+    <button id="clearBtn">↺ Wissen</button>
+    <button id="newBtn">🔎 Nieuwe zaak</button>
+  </div>
+  <h2>Personen</h2>
+  <div class="people" id="people"></div>
+  <h2>Getuigenissen</h2>
+  <div class="clues" id="clues"></div>
+  <details>
+    <summary>Spelregels</summary>
+    <p>Zet iedere verdachte en het slachtoffer op het plattegrond.</p>
+    <ul>
+      <li>In elke rij en elke kolom staat precies één persoon.</li>
+      <li>Op een plant, boekenkast of tafel kan niemand staan. Op een stoel, bed of tapijt wel.</li>
+      <li>"Naast" betekent direct boven, onder, links of rechts, <b>in dezelfde kamer</b>. Door een muur heen telt niet.</li>
+      <li>Alle getuigenissen kloppen.</li>
+      <li><b>De dader</b> is de enige verdachte die alleen met het slachtoffer in dezelfde kamer was.</li>
+    </ul>
+    <p>Tik een persoon aan en daarna een vakje om hem neer te zetten. Tik een bezet vakje (zonder iemand geselecteerd) om de persoon weer weg te halen. In de stand ✖ Afstrepen zet je kruisjes als geheugensteun.</p>
+  </details>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+// ===== GEN-START =====
+const OBJ={
+  plant:{e:'🪴',n:'plant',block:true},
+  kast:{e:'📚',n:'boekenkast',block:true},
+  tafel:{e:'',n:'tafel',block:true},
+  stoel:{e:'🪑',n:'stoel',block:false},
+  bed:{e:'🛏️',n:'bed',block:false},
+  tapijt:{e:'',n:'tapijt',block:false}
+};
+const ROOMNAMES=['Keuken','Woonkamer','Slaapkamer','Badkamer','Bibliotheek','Hal','Serre','Eetkamer','Studeerkamer','Zolder','Wijnkelder','Biljartkamer'];
+const ROOMCOLORS=['#f4d6a0','#c9e4c5','#bcd4f0','#f2c4ce','#d9c9ef','#f7e9a8','#c4ecea','#f6cdb0'];
+const SUSPECTS=[['Anna','#c0392b'],['Bram','#2471a3'],['Chris','#1e8449'],['Daan','#b9770e'],['Eva','#7d3c98'],['Fleur','#d35400'],['Gijs','#117a65'],['Hanna','#a93226'],['Ivo','#2e4053'],['Joris','#6e2c00']];
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function nbrs(i,N){const r=(i/N)|0,c=i%N,o=[];if(r>0)o.push(i-N);if(r<N-1)o.push(i+N);if(c>0)o.push(i-1);if(c<N-1)o.push(i+1);return o}
+
+function holds(puz,c,i){
+  const {N,room,obj}=puz;
+  switch(c.t){
+    case 'room':return room[i]===c.a;
+    case 'notroom':return room[i]!==c.a;
+    case 'on':return obj[i]===c.a;
+    case 'empty':return !obj[i];
+    case 'near':return nbrs(i,N).some(j=>obj[j]===c.a&&room[j]===room[i]);
+    case 'row':return ((i/N)|0)===c.a;
+    case 'col':return i%N===c.a;
+  }
+  return true;
+}
+
+function makeCounter(puz,clues){
+  const {N,room,obj,V}=puz;
+  const unary=Array.from({length:N},()=>[]),rel=[];
+  for(const c of clues){if(c.t==='same'||c.t==='diff')rel.push(c);else unary[c.p].push(c)}
+  const dom=[];
+  for(let p=0;p<N;p++){const d=[];for(let i=0;i<N*N;i++){if(obj[i]&&OBJ[obj[i]].block)continue;if(unary[p].every(c=>holds(puz,c,i)))d.push(i)}dom.push(d)}
+  return function(limit){
+    const order=[...Array(N).keys()].sort((a,b)=>dom[a].length-dom[b].length);
+    const uR=Array(N).fill(false),uC=Array(N).fill(false),asg=Array(N).fill(-1);
+    let cnt=0;
+    const relOk=()=>{for(const c of rel){const a=asg[c.p],b=asg[c.q];if(a<0||b<0)continue;const s=room[a]===room[b];if(c.t==='same'&&!s)return false;if(c.t==='diff'&&s)return false}return true};
+    function rec(k){
+      if(k===N){const vr=room[asg[V]];let m=0;for(let p=0;p<V;p++)if(room[asg[p]]===vr)m++;if(m!==1)return false;cnt++;return cnt>=limit}
+      const p=order[k];
+      for(const i of dom[p]){const r=(i/N)|0,c=i%N;if(uR[r]||uC[c])continue;uR[r]=uC[c]=true;asg[p]=i;if(relOk()&&rec(k+1))return true;asg[p]=-1;uR[r]=uC[c]=false}
+      return false;
+    }
+    rec(0);return cnt;
+  };
+}
+
+function genRooms(N,k,ri,shuffle){
+  const room=Array(N*N).fill(-1);
+  shuffle([...Array(N*N).keys()]).slice(0,k).forEach((s,i)=>room[s]=i);
+  let left=N*N-k,guard=0;
+  while(left>0&&guard++<20000){
+    const i=ri(N*N);if(room[i]!==-1)continue;
+    const nb=nbrs(i,N).filter(j=>room[j]!==-1);if(!nb.length)continue;
+    room[i]=room[nb[ri(nb.length)]];left--;
+  }
+  if(left>0)return null;
+  const sizes=Array(k).fill(0);room.forEach(r=>sizes[r]++);
+  if(Math.min(...sizes)<2)return null;
+  return room;
+}
+
+function candidates(puz,pos){
+  const {N,room,obj,V,nRooms}=puz,out=[];
+  for(let p=0;p<N;p++){
+    const i=pos[p];
+    out.push({t:'room',p,a:room[i],w:4});
+    for(let r=0;r<nRooms;r++)if(r!==room[i])out.push({t:'notroom',p,a:r,w:.6});
+    if(obj[i])out.push({t:'on',p,a:obj[i],w:4});else out.push({t:'empty',p,w:1.5});
+    const near=new Set(nbrs(i,N).filter(j=>room[j]===room[i]).map(j=>obj[j]).filter(o=>o&&o!=='tapijt'));
+    near.forEach(o=>out.push({t:'near',p,a:o,w:3}));
+    out.push({t:'row',p,a:(i/N)|0,w:.8});
+    out.push({t:'col',p,a:i%N,w:.8});
+    if(p<V)for(let q=p+1;q<V;q++){
+      if(room[pos[p]]===room[pos[q]])out.push({t:'same',p,q,w:2});else out.push({t:'diff',p,q,w:1});
+    }
+  }
+  return out;
+}
+
+function buildClues(puz,cands,rng,shuffle){
+  let clues=[];const used=new Set();const CAP=400;
+  let cnt=makeCounter(puz,clues)(CAP);
+  const pick=()=>{let tot=0;const av=[];cands.forEach((c,k)=>{if(!used.has(k)){av.push(k);tot+=c.w}});let x=rng()*tot;for(const k of av){x-=cands[k].w;if(x<=0)return k}return av[av.length-1]};
+  let guard=0;
+  while(cnt>1&&guard++<80){
+    let best=-1,bestCnt=Infinity;
+    for(let s=0;s<8;s++){const k=pick();if(k===undefined)break;const c2=makeCounter(puz,[...clues,cands[k]])(CAP);if(c2>=1&&c2<bestCnt){bestCnt=c2;best=k}}
+    if(best<0)continue;
+    if(bestCnt>=cnt&&cnt<CAP)continue;
+    clues.push(cands[best]);used.add(best);cnt=bestCnt;
+  }
+  if(cnt!==1)return null;
+  for(const c of shuffle(clues.slice())){const t=clues.filter(x=>x!==c);if(makeCounter(puz,t)(2)===1)clues=t}
+  return clues;
+}
+
+function generate(N,seed){
+  const rng=mulberry32(seed*7919+N);
+  const ri=n=>Math.floor(rng()*n);
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+  for(let attempt=0;attempt<300;attempt++){
+    const nRooms=N;
+    const room=genRooms(N,nRooms,ri,shuffle);if(!room)continue;
+    const cols=shuffle([...Array(N).keys()]),rowsOrder=shuffle([...Array(N).keys()]);
+    const pos=rowsOrder.map(r=>r*N+cols[r]);
+    const V=N-1,vRoom=room[pos[V]];
+    const inRoom=[];for(let p=0;p<V;p++)if(room[pos[p]]===vRoom)inRoom.push(p);
+    if(inRoom.length!==1)continue;
+    const obj=Array(N*N).fill(null),sol=new Set(pos);
+    const free=shuffle([...Array(N*N).keys()].filter(i=>!sol.has(i)));
+    const nBlock=N-2+ri(3),bt=['plant','kast','tafel'];
+    for(let k=0;k<nBlock&&k<free.length;k++)obj[free[k]]=bt[ri(3)];
+    const rest=shuffle([...Array(N*N).keys()].filter(i=>!obj[i]));
+    const ot=['stoel','stoel','bed','tapijt','tapijt'],nOcc=Math.floor(N*.9)+ri(3);
+    for(let k=0;k<nOcc&&k<rest.length;k++)obj[rest[k]]=ot[ri(ot.length)];
+    const puz={N,room,obj,nRooms,V};
+    const clues=buildClues(puz,candidates(puz,pos),rng,shuffle);
+    if(!clues||clues.length>N*2+2)continue;
+    const names=shuffle(ROOMNAMES.slice()).slice(0,nRooms);
+    const people=shuffle(SUSPECTS.slice()).slice(0,V).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,c])=>({name:n,init:n[0],color:c}));
+    people.push({name:'Graaf Lodewijk',init:'💀',color:'#4d4d4d',victim:true});
+    return {...puz,pos,clues,roomNames:names,people,murderer:inRoom[0],seed};
+  }
+  return null;
+}
+// ===== GEN-END =====
+
+function clueText(c,g){
+  const P=g.people[c.p],v=P.victim,s=v?'De graaf':P.name,rn=r=>g.roomNames[r].toLowerCase();
+  const was=v?'werd gevonden':'was',stond=v?'werd gevonden':'stond';
+  switch(c.t){
+    case 'room':return `${s} ${was} in de ${rn(c.a)}.`;
+    case 'notroom':return v?`De graaf werd niet in de ${rn(c.a)} gevonden.`:`${s} was niet in de ${rn(c.a)}.`;
+    case 'on':
+      if(v)return `De graaf werd gevonden op ${c.a==='tapijt'?'het':'een'} ${OBJ[c.a].n}.`;
+      return c.a==='stoel'?`${s} zat op een stoel.`:c.a==='bed'?`${s} lag op een bed.`:`${s} stond op een tapijt.`;
+    case 'empty':return `${s} ${stond} op een leeg vakje.`;
+    case 'near':return `${s} ${stond} naast een ${OBJ[c.a].n}.`;
+    case 'row':return `${s} ${stond} in rij ${c.a+1}.`;
+    case 'col':return `${s} ${stond} in kolom ${'ABCDEFGH'[c.a]}.`;
+    case 'same':return `${s} was in dezelfde kamer als ${g.people[c.q].name}.`;
+    case 'diff':return `${s} was niet in dezelfde kamer als ${g.people[c.q].name}.`;
+  }
+}
+
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);
+let G=null,placed=[],xs=new Set(),sel=-1,mode='place',t0=0,tick=null,solved=false,hints=0,N=5;
+
+function store(){try{localStorage.setItem('murdoku-n',String(N))}catch(e){}}
+function load(){try{return parseInt(localStorage.getItem('murdoku-n'))||5}catch(e){return 5}}
+
+function newGame(n,seed){
+  N=n;store();
+  if(seed==null)seed=1+Math.floor(Math.random()*99999);
+  G=generate(N,seed);
+  if(!G){seed++;G=generate(N,seed)}
+  placed=Array(N).fill(-1);xs=new Set();sel=-1;solved=false;hints=0;
+  try{history.replaceState(null,'','#'+N+'-'+seed)}catch(e){}
+  $('caseNo').textContent='#'+N+'-'+seed;
+  document.querySelectorAll('#diffRow button').forEach(b=>b.classList.toggle('on',+b.dataset.n===N));
+  $('story').textContent=`Graaf Lodewijk is dood aangetroffen in zijn landhuis. ${N-1} gasten waren die avond aanwezig. Eén van hen was alleen met hem in de kamer… Wie heeft het gedaan?`;
+  t0=Date.now();clearInterval(tick);tick=setInterval(updTimer,1000);updTimer();
+  sizeBoard();render();
+}
+function fmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function updTimer(){if(!solved)$('timer').textContent=fmt(Date.now()-t0)}
+function sizeBoard(){const w=Math.min(window.innerWidth,540)-28-20;document.documentElement.style.setProperty('--s',Math.min(64,Math.floor(w/N))+'px')}
+
+function render(){
+  const b=$('board');b.innerHTML='';
+  b.style.gridTemplateColumns=`20px repeat(${N},var(--s))`;
+  b.appendChild(el('div','lab'));
+  for(let c=0;c<N;c++){const l=el('div','lab');l.textContent='ABCDEFGH'[c];l.style.height='20px';b.appendChild(l)}
+  const conf=new Set();
+  for(let p=0;p<N;p++)for(let q=p+1;q<N;q++){const a=placed[p],z=placed[q];if(a<0||z<0)continue;if(((a/N)|0)===((z/N)|0)||a%N===z%N){conf.add(a);conf.add(z)}}
+  const firstCell={};G.room.forEach((r,i)=>{if(firstCell[r]==null)firstCell[r]=i});
+  for(let r=0;r<N;r++){
+    const l=el('div','lab');l.textContent=r+1;b.appendChild(l);
+    for(let c=0;c<N;c++){
+      const i=r*N+c,rm=G.room[i],cell=el('div','cell');
+      cell.style.background=ROOMCOLORS[rm%ROOMCOLORS.length];
+      const thick='3px solid #2a2420';
+      if(r===0||G.room[i-N]!==rm)cell.style.borderTop=thick;
+      if(r===N-1||G.room[i+N]!==rm)cell.style.borderBottom=thick;
+      if(c===0||G.room[i-1]!==rm)cell.style.borderLeft=thick;
+      if(c===N-1||G.room[i+1]!==rm)cell.style.borderRight=thick;
+      if(firstCell[rm]===i){const t=el('div','rl');t.textContent=G.roomNames[rm];cell.appendChild(t)}
+      const o=G.obj[i],who=placed.indexOf(i);
+      if(o==='tapijt')cell.classList.add('rug');
+      if(who>=0){
+        const P=G.people[who],tk=el('div','tok');tk.style.background=P.color;tk.textContent=P.init;cell.appendChild(tk);
+        if(o==='stoel'||o==='bed'){const m=el('div','mini');m.textContent=OBJ[o].e;cell.appendChild(m)}
+        if(conf.has(i))cell.classList.add('conf');
+      }else if(o){
+        if(o==='tafel')cell.appendChild(el('div','table'));
+        else if(OBJ[o].e){const s=el('span','obj');s.textContent=OBJ[o].e;cell.appendChild(s)}
+        if(xs.has(i)&&!OBJ[o].block){const x=el('span','x');x.textContent='✕';cell.appendChild(x)}
+      }else if(xs.has(i)){const x=el('span','x');x.textContent='✕';cell.appendChild(x)}
+      cell.onclick=()=>tapCell(i,cell);
+      b.appendChild(cell);
+    }
+  }
+  const lg=$('legend');lg.innerHTML='';
+  G.roomNames.forEach((n,k)=>{const s=el('span');s.textContent=n;s.style.background=ROOMCOLORS[k%ROOMCOLORS.length];lg.appendChild(s)});
+  const pp=$('people');pp.innerHTML='';
+  G.people.forEach((P,p)=>{
+    const bt=el('button','pchip'+(sel===p?' sel':'')+(placed[p]>=0?' done':''));
+    const av=el('span','av');av.style.background=P.color;av.textContent=P.init;bt.appendChild(av);
+    bt.appendChild(document.createTextNode(P.name+(placed[p]>=0?' ✓':'')));
+    bt.onclick=()=>{sel=sel===p?-1:p;if(mode!=='place')setMode('place');render()};
+    pp.appendChild(bt);
+  });
+  const cl=$('clues');cl.innerHTML='';
+  G.people.forEach((P,p)=>{
+    const card=el('div','cc'+(sel===p?' sel':''));
+    const av=el('span','av');av.style.background=P.color;av.textContent=P.init;card.appendChild(av);
+    const box=el('div');box.style.flex='1';
+    const nm=el('div','nm');nm.textContent=P.name;box.appendChild(nm);
+    const ul=el('ul');
+    const mine=G.clues.filter(c=>c.p===p);
+    if(!mine.length){const li=el('li','none');li.textContent=P.victim?'Geen getuigen. Waar kan de graaf nog liggen?':'Geen verklaring afgelegd.';ul.appendChild(li)}
+    mine.forEach(c=>{
+      const li=el('li');li.textContent=clueText(c,G);
+      let st=null;
+      if(c.t==='same'||c.t==='diff'){const a=placed[c.p],z=placed[c.q];if(a>=0&&z>=0){const s=G.room[a]===G.room[z];st=(c.t==='same')===s}}
+      else if(placed[p]>=0)st=holds(G,c,placed[p]);
+      if(st===true)li.classList.add('ok');else if(st===false)li.classList.add('bad');
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);card.appendChild(box);
+    card.onclick=()=>{sel=sel===p?-1:p;if(mode!=='place')setMode('place');render()};
+    cl.appendChild(card);
+  });
+}
+function el(t,c){const e=document.createElement(t);if(c)e.className=c;return e}
+
+function tapCell(i,cell){
+  if(solved)return;
+  const who=placed.indexOf(i);
+  if(mode==='x'){
+    if(who>=0)return;
+    xs.has(i)?xs.delete(i):xs.add(i);render();return;
+  }
+  if(sel<0){
+    if(who>=0){placed[who]=-1;sel=who;render()}
+    else toast('Kies eerst een persoon hieronder.');
+    return;
+  }
+  const o=G.obj[i];
+  if(o&&OBJ[o].block){cell.classList.add('flash');setTimeout(()=>cell.classList.remove('flash'),400);toast(`Op een ${OBJ[o].n} kan niemand staan.`);return}
+  if(who===sel){placed[sel]=-1;render();return}
+  if(who>=0)placed[who]=-1;
+  placed[sel]=i;xs.delete(i);
+  const next=placed.findIndex(v=>v<0);
+  sel=next;
+  render();
+  if(next<0)checkDone();
+}
+function checkDone(){
+  if(placed.some(v=>v<0))return;
+  const ok=placed.every((v,p)=>v===G.pos[p]);
+  if(!ok){
+    const rc=placed.some((a,p)=>placed.some((z,q)=>q>p&&(((a/N)|0)===((z/N)|0)||a%N===z%N)));
+    const bad=G.clues.some(c=>(c.t==='same'||c.t==='diff')?((G.room[placed[c.p]]===G.room[placed[c.q]])!==(c.t==='same')):!holds(G,c,placed[c.p]));
+    const vr=G.room[placed[G.V]];let m=0;for(let p=0;p<G.V;p++)if(G.room[placed[p]]===vr)m++;
+    if(rc)toast('Er staan twee personen in dezelfde rij of kolom.');
+    else if(bad)toast('Niet alle getuigenissen kloppen (zie de rode regels).');
+    else if(m!==1)toast(m===0?'Niemand is bij de graaf in de kamer. Precies één verdachte moet alleen met hem zijn.':'Er zijn meerdere verdachten bij de graaf. Precies één moet alleen met hem zijn.');
+    else toast('Er klopt nog iets niet.');
+    return}
+  showAccuse();
+}
+function showAccuse(){
+  const box=$('modalBox');
+  box.innerHTML='<div class="big">🔍</div><h3>Alle posities kloppen!</h3><p>Wie heeft Graaf Lodewijk vermoord?</p>';
+  const a=el('div','accuse');
+  G.people.forEach((P,p)=>{if(P.victim)return;const b=el('button','pchip');const av=el('span','av');av.style.background=P.color;av.textContent=P.init;b.appendChild(av);b.appendChild(document.createTextNode(P.name));b.onclick=()=>accuse(p);a.appendChild(b)});
+  box.appendChild(a);$('modal').classList.add('show');
+}
+function accuse(p){
+  const box=$('modalBox'),M=G.people[G.murderer],rn=G.roomNames[G.room[G.pos[G.murderer]]].toLowerCase();
+  if(p!==G.murderer){toast(`${G.people[p].name} heeft een alibi. Wie was alléén met de graaf?`);return}
+  solved=true;clearInterval(tick);
+  const tm=fmt(Date.now()-t0);$('timer').textContent=tm;
+  box.innerHTML=`<div class="big">⚖️</div><h3>Zaak opgelost!</h3><p><b>${M.name}</b> was als enige alleen met de graaf in de ${rn}.<br>Tijd: <b>${tm}</b>${hints?` · hints: ${hints}`:''}</p>`;
+  const b=el('button');b.textContent='Nieuwe zaak';b.style.width='100%';b.onclick=()=>{$('modal').classList.remove('show');newGame(N)};box.appendChild(b);
+}
+function hint(){
+  if(solved)return;
+  const wrong=G.people.map((_,p)=>p).filter(p=>placed[p]!==G.pos[p]);
+  if(!wrong.length){showAccuse();return}
+  const p=wrong[Math.floor(Math.random()*wrong.length)],i=G.pos[p];
+  const other=placed.indexOf(i);if(other>=0)placed[other]=-1;
+  placed[p]=i;xs.delete(i);hints++;
+  toast(`Hint: ${G.people[p].name} staat nu goed.`);
+  sel=placed.findIndex(v=>v<0);render();checkDone();
+}
+let tt=null;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+function setMode(m){mode=m;$('modePlace').classList.toggle('on',m==='place');$('modeX').classList.toggle('on',m==='x')}
+
+$('modePlace').onclick=()=>setMode('place');
+$('modeX').onclick=()=>{setMode('x');sel=-1;render()};
+$('hintBtn').onclick=hint;
+$('clearBtn').onclick=()=>{if(solved)return;placed=Array(N).fill(-1);xs=new Set();sel=0;render()};
+$('newBtn').onclick=()=>newGame(N);
+document.querySelectorAll('#diffRow button').forEach(b=>b.onclick=()=>newGame(+b.dataset.n));
+$('modal').onclick=e=>{if(e.target.id==='modal'&&!solved)$('modal').classList.remove('show')};
+window.addEventListener('resize',()=>{if(G){sizeBoard()}});
+
+let n0=load(),s0=null;
+const m=(location.hash||'').match(/^#([456])-(\d+)$/);
+if(m){n0=+m[1];s0=+m[2]}
+newGame(n0,s0);
+}
+</script>
+</body>
+</html>
